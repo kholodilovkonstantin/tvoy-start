@@ -1,0 +1,53 @@
+# Ежемесячная проверка новых приказов Минспорта о ЕВСК на портале официального опубликования
+# (publication.pravo.gov.ru) — единственный официальный источник норм по лёгкой атлетике.
+# Новый приказ → задача (issue) в репозитории со ссылкой на документ. Приложение и само раз в месяц
+# проверяет портал и присылает уведомление.
+name: Нормативы ЕВСК — ежемесячная проверка
+
+on:
+  schedule:
+    - cron: '17 6 1 * *'   # 1-е число каждого месяца, 09:17 МСК
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Проверка портала официального опубликования
+        id: check
+        run: |
+          set +e
+          python tools/check_norms_updates.py | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Сохранить список известных документов
+        run: |
+          git config user.name "norms-bot"
+          git config user.email "norms-bot@users.noreply.github.com"
+          git add docs/norms/known_documents.json || true
+          if ! git diff --cached --quiet; then git commit -m "Нормативы: список документов $(date +%Y-%m)" && git push; fi
+
+      - name: Задача — найдены новые приказы
+        if: steps.check.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --title "ЕВСК: новые приказы $(date +%Y-%m)" --body-file new_documents.md
+
+      - name: Задача — портал недоступен, проверить вручную
+        if: steps.check.outputs.code == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "ЕВСК: ручная проверка $(date +%Y-%m)" --body "Портал publication.pravo.gov.ru не ответил серверу GitHub.
+          Проверьте вручную: http://publication.pravo.gov.ru (поиск «спортивной классификации», Минспорт России).
+          Текущая таблица: приказ Минспорта России от 10.03.2026 № 201."
