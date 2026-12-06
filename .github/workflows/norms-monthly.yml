@@ -41,7 +41,8 @@ jobs:
         if: steps.check.outputs.code == '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue create --title "ЕВСК: новые приказы $(date +%Y-%m)" --body-file new_documents.md
+        run: |
+          gh issue create --title "ЕВСК: новые приказы $(date +%Y-%m)" --body-file new_documents.md
 
       - name: Задача — портал недоступен, проверить вручную
         if: steps.check.outputs.code == '2'
