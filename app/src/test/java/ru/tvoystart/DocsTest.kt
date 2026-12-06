@@ -21,6 +21,8 @@ import java.time.LocalDate
 class DocsTest {
     private val norms = NormsTable(File("src/main/assets/norms.json").readText())
     private val store get() = Store(ApplicationProvider.getApplicationContext())
+    /** Таблица нормативов в тестах не скачивается: проверяем только документы Минспорта. */
+    private val noTable: () -> ru.tvoystart.data.NormsUpdate? = { null }
 
     @Test fun relevanceOnRealTitles() {
         assertEquals(2, DocsWatcher.relevance("Об утверждении Единой всероссийской спортивной классификации (виды спорта, включенные в программу Игр Олимпиады)"))
@@ -43,20 +45,20 @@ class DocsTest {
     @Test fun onlyNewRelevantDocsRaiseAlert() {
         val data = AppData(role = AppRole.ATHLETE)
         // Первая проверка: только уже известные документы — тишина
-        val first = NormsRepo.monthlyCheck(store, data, norms) { DocsWatcher.baseline.map { doc(it, "Об утверждении положения о ЕВСК") } }
+        val first = NormsRepo.monthlyCheck(store, data, norms, noTable) { DocsWatcher.baseline.map { doc(it, "Об утверждении положения о ЕВСК") } }
         assertNull(first.notification); assertTrue(data.docAlerts.isEmpty()); assertEquals(LocalDate.now(), data.lastNormsCheck)
         // Вышел документ по другим видам спорта — тишина
-        val other = NormsRepo.monthlyCheck(store, data, norms) { listOf(doc("0001202702010001", "Об утверждении ЕВСК (военно-прикладные и служебно-прикладные виды спорта)")) }
+        val other = NormsRepo.monthlyCheck(store, data, norms, noTable) { listOf(doc("0001202702010001", "Об утверждении ЕВСК (военно-прикладные и служебно-прикладные виды спорта)")) }
         assertNull(other.notification)
         // Вышли изменения приказа № 201 — уведомление и баннер
-        val ours = NormsRepo.monthlyCheck(store, data, norms) { listOf(doc("0001202702010002", "О внесении изменений в приказ Минспорта России от 10 марта 2026 г. № 201")) }
+        val ours = NormsRepo.monthlyCheck(store, data, norms, noTable) { listOf(doc("0001202702010002", "О внесении изменений в приказ Минспорта России от 10 марта 2026 г. № 201")) }
         assertTrue(ours.notification!!, ours.notification!!.contains("может изменить нормативы по лёгкой атлетике"))
         assertEquals(1, data.docAlerts.size); assertTrue(data.normsBanner!!.contains("№ 77"))
         // Повторно о том же не сообщаем
-        assertNull(NormsRepo.monthlyCheck(store, data, norms) { listOf(doc("0001202702010002", "О внесении изменений в приказ … № 201")) }.notification)
+        assertNull(NormsRepo.monthlyCheck(store, data, norms, noTable) { listOf(doc("0001202702010002", "О внесении изменений в приказ … № 201")) }.notification)
     }
 
     @Test(expected = IllegalStateException::class) fun noNetwork() {
-        NormsRepo.monthlyCheck(store, AppData(role = AppRole.ATHLETE), norms) { throw java.io.IOException("offline") }
+        NormsRepo.monthlyCheck(store, AppData(role = AppRole.ATHLETE), norms, { throw java.io.IOException("offline") }) { throw java.io.IOException("offline") }
     }
 }

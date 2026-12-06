@@ -125,7 +125,11 @@ object NormsRepo {
      * и (если подключён источник) новая таблица нормативов. Меняет [data]; сохраняет вызывающий.
      * Исключение — ни один источник не ответил.
      */
-    fun monthlyCheck(store: Store, data: AppData, current: NormsTable, fetchDocs: () -> List<LawDoc> = DocsWatcher::fetch): CheckOutcome {
+    fun monthlyCheck(
+        store: Store, data: AppData, current: NormsTable,
+        fetchTable: () -> NormsUpdate? = { check(store, current, data.athletes) },
+        fetchDocs: () -> List<LawDoc> = DocsWatcher::fetch,
+    ): CheckOutcome {
         var reached = false
         val newDocs = mutableListOf<LawDoc>()
         try {
@@ -142,7 +146,7 @@ object NormsRepo {
 
         var upd: NormsUpdate? = null
         if (Config.normsSourceConfigured) {
-            try { upd = check(store, current, data.athletes); reached = true } catch (_: Exception) {}
+            try { upd = fetchTable(); reached = true } catch (_: Exception) {}
         }
         if (!reached) throw IllegalStateException("Нет связи")
         data.lastNormsCheck = LocalDate.now()
