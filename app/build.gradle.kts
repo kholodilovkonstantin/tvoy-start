@@ -20,7 +20,7 @@ android {
         targetSdk = 37       // Android 17
         // В облаке — номер запуска сборки + 10 (выше, чем у версии 1.4.0 с versionCode 6).
         versionCode = (System.getenv("VERSION_CODE")?.toIntOrNull() ?: 7)
-        versionName = "1.5.0"
+        versionName = "1.5.1"
         // ID рекламного блока РСЯ (вида R-M-1234567-1) — переменная репозитория AD_UNIT_ID; без неё демо-блок.
         val adUnit = System.getenv("AD_UNIT_ID")?.takeIf { it.isNotBlank() } ?: "demo-banner-yandex"
         buildConfigField("String", "AD_UNIT", "\"$adUnit\"")

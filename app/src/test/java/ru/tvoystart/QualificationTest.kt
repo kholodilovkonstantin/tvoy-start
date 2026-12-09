@@ -51,6 +51,25 @@ class QualificationTest {
         assertEquals(null, rank(Sex.M, "60", 20.0))
     }
 
+    /** 1.5.1: место («стадион / манеж») сохраняется у любой дисциплины. */
+    @Test fun indoorTrack() {
+        // 60 м: норма одна; в манеже ветер не учитывается, на стадионе при +2,4 МС не засчитывается
+        assertEquals("МС", rank(Sex.M, "60", 6.80, Level.REGIONAL, wind = 2.4, track = 200))
+        assertEquals("КМС", rank(Sex.M, "60", 6.80, Level.REGIONAL, wind = 2.4, track = 400))
+        // стипльчез: манежной нормы нет — действует норма стадиона, даже если указан манеж
+        assertEquals("I", rank(Sex.M, "2000sc", 379.5, water = false, track = 200))
+        // 800 м: манежная норма мягче
+        assertEquals("I", rank(Sex.M, "800", 122.0, track = 200))
+        assertEquals("II", rank(Sex.M, "800", 122.0, track = 400))
+    }
+
+    @Test fun defaultTrackBySeason() {
+        assertEquals(200, ru.tvoystart.model.defaultTrack(LocalDate.of(2026, 12, 9)))
+        assertEquals(200, ru.tvoystart.model.defaultTrack(LocalDate.of(2027, 3, 31)))
+        assertEquals(400, ru.tvoystart.model.defaultTrack(LocalDate.of(2027, 4, 1)))
+        assertEquals(400, ru.tvoystart.model.defaultTrack(LocalDate.of(2026, 10, 31)))
+    }
+
     @Test fun target() {
         val a = Athlete(name = "T", sex = Sex.M, birthYear = 2005, disciplines = mutableListOf("100"))
         a.results += Result(discipline = "100", seconds = 11.30, level = Level.OBLAST, date = LocalDate.of(2026, 6, 1))

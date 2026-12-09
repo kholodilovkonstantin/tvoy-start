@@ -182,7 +182,7 @@ class AppState private constructor(private val context: Context) {
                 val a = d.group.firstOrNull { it.id == aid } ?: continue
                 val r = Result(
                     id = run.results[aid] ?: newId(), discipline = e.discipline, seconds = secs!!, timing = run.timing,
-                    track = if (norms.tracksFor(a.sex, e.discipline).isEmpty()) null else c.track,
+                    track = c.track,
                     age = a.defaultAgeGroup(c.dayOf(e.discipline).year), water = if (norms.hasWater(a.sex, e.discipline)) true else null,
                     wind = run.wind, competition = c.name, round = run.round.takeIf { it != Round.NONE }?.title,
                     date = c.dayOf(e.discipline), level = c.level, place = run.place, status = Status.CONFIRMED,

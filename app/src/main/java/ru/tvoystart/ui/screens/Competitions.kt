@@ -68,6 +68,7 @@ import ru.tvoystart.model.Run
 import ru.tvoystart.model.Sex
 import ru.tvoystart.model.Status
 import ru.tvoystart.model.Timing
+import ru.tvoystart.model.defaultTrack
 import ru.tvoystart.model.formatDate
 import ru.tvoystart.model.formatTime
 import ru.tvoystart.model.groupTitles
@@ -222,6 +223,8 @@ fun CompetitionForm(id: String?) {
     var dateTo by remember { mutableStateOf(orig?.dateTo) }
     var place by remember { mutableStateOf(orig?.place ?: "") }
     var track by remember { mutableStateOf(orig?.track ?: 400) }
+    // Новое соревнование: место следует за датой (зима — манеж), пока тренер не выберет его сам.
+    var trackTouched by remember { mutableStateOf(orig != null) }
     val disc = remember { mutableStateListOf<String>().apply { addAll(orig?.disciplines ?: emptyList()) } }
     val discDays = remember { mutableStateMapOf<String, LocalDate>().apply { putAll(orig?.discDays ?: emptyMap()) } }
     val ages = remember { mutableStateListOf<String>().apply { addAll(orig?.ages ?: emptyList()) } }
@@ -230,6 +233,7 @@ fun CompetitionForm(id: String?) {
     val all = (st.norms.disciplinesFor(Sex.M) + st.norms.disciplinesFor(Sex.F)).distinctBy { it.id }
     val end = dateTo?.takeIf { it.isAfter(date) } ?: date
     val days = generateSequence(date) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.toList()
+    if (!trackTouched) track = defaultTrack(date)
 
     Column(Modifier.fillMaxSize().background(C.Bg)) {
         TopBar(if (orig == null) "Новое соревнование" else "Соревнование", onBack = { nav.back() }) {
@@ -254,7 +258,14 @@ fun CompetitionForm(id: String?) {
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(place, { place = it }, label = { Text("Место проведения") }, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
-            Choice(listOf(400 to "Стадион (круг 400 м)", 200 to "Манеж (круг 200 м)"), track) { track = it }
+            Text("Где проходят", fontWeight = FontWeight.Bold, color = C.Navy, fontSize = 14.sp)
+            Spacer(Modifier.height(4.dp))
+            Choice(listOf(400 to "Стадион (улица)", 200 to "Манеж"), track) { track = it; trackTouched = true }
+            Text(
+                if (track == 200) "В манеже на 200–3000 м и в эстафете 4×400 м свои нормы, ветер не учитывается"
+                else "На стадионе на спринте учитывается ветер",
+                fontSize = 12.sp, color = C.Muted, modifier = Modifier.padding(top = 4.dp),
+            )
 
             SectionTitle("Возраста")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -587,7 +598,7 @@ fun EntryScreen(compId: String, entryId: String) {
                 val secs = parseTime(r.time)
                 val preview = if (secs != null && r.mark == Mark.NONE) st.q.evaluate(first, Result(
                     id = "preview", discipline = e.discipline, seconds = secs, timing = r.timing,
-                    track = if (st.norms.tracksFor(first.sex, e.discipline).isEmpty()) null else c.track,
+                    track = c.track,
                     age = first.defaultAgeGroup(day.year), wind = r.wind.replace(',', '.').toDoubleOrNull(), date = day, level = c.level,
                     status = Status.CONFIRMED,
                 )) else null

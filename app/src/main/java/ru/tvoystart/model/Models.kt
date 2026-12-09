@@ -244,6 +244,18 @@ fun parseTime(input: String): Double? {
     return if (total > 0) total else null
 }
 
+/** Место по умолчанию: с ноября по март — зимний сезон, манеж (круг 200 м); остальное время — стадион. */
+fun defaultTrack(d: LocalDate): Int = if (d.monthValue >= 11 || d.monthValue <= 3) 200 else 400
+
+/** Подсказка под выбором «Стадион / Манеж» для дисциплины. */
+fun trackHint(ownIndoorNorms: Boolean, windRule: Boolean, track: Int): String = when {
+    ownIndoorNorms && track == 200 -> "В манеже для этой дистанции своя норма — она мягче, чем на стадионе"
+    ownIndoorNorms -> "Для этой дистанции нормы на стадионе и в манеже разные"
+    windRule && track == 200 -> "Норма та же, что на стадионе; ветер в манеже не учитывается"
+    windRule -> "Норма одна; на стадионе при попутном ветре больше +2,0 м/с результат не засчитывается"
+    else -> "Норма одна для стадиона и манежа"
+}
+
 fun formatDate(d: LocalDate): String = "%02d.%02d.%d".format(d.dayOfMonth, d.monthValue, d.year)
 
 /** Документ с портала официального опубликования (publication.pravo.gov.ru). */

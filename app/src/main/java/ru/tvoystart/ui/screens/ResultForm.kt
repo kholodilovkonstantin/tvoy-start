@@ -57,7 +57,9 @@ import ru.tvoystart.model.Level
 import ru.tvoystart.model.Result
 import ru.tvoystart.model.Status
 import ru.tvoystart.model.Timing
+import ru.tvoystart.model.defaultTrack
 import ru.tvoystart.model.formatDate
+import ru.tvoystart.model.trackHint
 import ru.tvoystart.model.formatTime
 import ru.tvoystart.model.parseTime
 import ru.tvoystart.ui.C
@@ -88,7 +90,9 @@ fun ResultForm(athleteId: String, resultId: String?, presetDiscipline: String?) 
     var disc by remember { mutableStateOf(orig?.discipline ?: presetDiscipline ?: a.mainDiscipline ?: a.disciplines.first()) }
     var time by remember { mutableStateOf(orig?.let(::t) ?: "") }
     var timing by remember { mutableStateOf(orig?.timing ?: Timing.AUTO) }
-    var track by remember { mutableStateOf(orig?.track ?: 400) }
+    var track by remember { mutableStateOf(orig?.track ?: defaultTrack(orig?.date ?: LocalDate.now())) }
+    // Пока место не выбрано вручную, оно следует за датой: зима — манеж, лето — стадион.
+    var trackTouched by remember { mutableStateOf(orig?.track != null) }
     var age by remember { mutableStateOf(orig?.age ?: a.defaultAgeGroup(LocalDate.now().year)) }
     var water by remember { mutableStateOf(orig?.water ?: true) }
     var wind by remember { mutableStateOf(orig?.wind?.toString()?.replace('.', ',') ?: "") }
@@ -108,7 +112,9 @@ fun ResultForm(athleteId: String, resultId: String?, presetDiscipline: String?) 
     if (!hasAuto) timing = Timing.HAND
     if (!hasHand) timing = Timing.AUTO
     if (age !in ages) age = if ("adult" in ages) "adult" else ages.firstOrNull() ?: "adult"
-    val windApplies = norms.hasWind(a.sex, disc) && (tracks.isEmpty() || track == 400)
+    if (!trackTouched) track = defaultTrack(date)
+    val hasWind = norms.hasWind(a.sex, disc)
+    val windApplies = hasWind && track == 400
 
     val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
         uris.forEach { u -> st.store.importMedia(u, "results")?.let(photos::add) }
@@ -120,7 +126,7 @@ fun ResultForm(athleteId: String, resultId: String?, presetDiscipline: String?) 
     fun draft() = Result(
         id = orig?.id ?: ru.tvoystart.model.newId(),
         discipline = disc, seconds = parseTime(time) ?: 0.0, timing = timing,
-        track = if (tracks.isEmpty()) null else track, age = age,
+        track = track, age = age,
         water = if (norms.hasWater(a.sex, disc)) water else null,
         wind = wind.replace(',', '.').replace("−", "-").replace("+", "").toDoubleOrNull(),
         competition = comp.trim(), date = date, level = level, place = place.toIntOrNull(),
@@ -160,6 +166,10 @@ fun ResultForm(athleteId: String, resultId: String?, presetDiscipline: String?) 
             }
             Spacer(Modifier.height(12.dp))
             Picker("Уровень", level, Level.entries, { "${it.title} · ${it.hint}" }, Modifier.fillMaxWidth()) { level = it }
+            Spacer(Modifier.height(12.dp))
+            Text("Где бежали", fontWeight = FontWeight.Bold, color = C.Navy, fontSize = 14.sp)
+            Spacer(Modifier.height(4.dp))
+            Choice(listOf(400 to "Стадион (улица)", 200 to "Манеж"), track) { track = it; trackTouched = true }
 
             SectionTitle("Дисциплина и время")
             Picker("Дисциплина", disc, (a.disciplines + disc).distinct(), norms::disciplineName, Modifier.fillMaxWidth()) {
@@ -175,10 +185,10 @@ fun ResultForm(athleteId: String, resultId: String?, presetDiscipline: String?) 
                 Spacer(Modifier.height(10.dp))
                 Choice(listOf(Timing.AUTO to "Электронный", Timing.HAND to "Ручной"), timing) { timing = it }
             }
-            if (tracks.size > 1) {
-                Spacer(Modifier.height(6.dp))
-                Choice(listOf(400 to "Стадион (круг 400 м)", 200 to "Манеж (круг 200 м)"), track) { track = it }
-            }
+            Text(
+                (if (track == 200) "Манеж. " else "Стадион. ") + trackHint(tracks.size > 1, hasWind, track),
+                fontSize = 12.sp, color = if (tracks.size > 1) C.Navy else C.Muted, modifier = Modifier.padding(top = 6.dp),
+            )
             if (ages.size > 1) {
                 Spacer(Modifier.height(10.dp))
                 Picker("Высота барьеров / возрастная группа", age, ages, { norms.ageCondition(a.sex, disc, it) }, Modifier.fillMaxWidth()) { age = it }
