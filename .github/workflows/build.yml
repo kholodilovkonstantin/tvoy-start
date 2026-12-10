@@ -108,6 +108,18 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk rustore/tvoy-start-rustore.apk
           echo "### Версия для RuStore собрана (versionCode $VERSION_CODE)" >> "$GITHUB_STEP_SUMMARY"
 
+      # Справка по API RuStore Pay SDK (временный шаг): классы покупок из скачанной библиотеки
+      - name: API RuStore Pay (справка)
+        if: always()
+        run: |
+          AAR=$(find ~/.gradle/caches -name 'pay-*.aar' -path '*ru.rustore.sdk*' | head -1)
+          echo "### RuStore Pay SDK: $AAR" >> "$GITHUB_STEP_SUMMARY"
+          [ -z "$AAR" ] && exit 0
+          mkdir -p paysdk && unzip -q -o "$AAR" classes.jar -d paysdk
+          CLASSES=$(unzip -Z1 paysdk/classes.jar | grep -E 'ru/rustore/sdk/pay/(model/)?[A-Za-z]*(Purchase|Status)[A-Za-z]*\.class$' | grep -v '\$' | sed 's/\.class$//; s#/#.#g')
+          { echo '```'; javap -cp paysdk/classes.jar $CLASSES 2>&1 | grep -v -E 'component[0-9]|copy|hashCode|equals|toString' | head -150; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; javap -cp paysdk/classes.jar ru.rustore.sdk.pay.PurchaseInteractor 2>&1 | head -30; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v4
         if: steps.rustore.outcome == 'success'
         with:
