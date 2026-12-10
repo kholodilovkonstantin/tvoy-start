@@ -9,7 +9,10 @@ package ru.tvoystart.monetization
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import ru.rustore.sdk.core.tasks.Task
 import ru.rustore.sdk.pay.RuStorePayClient
 import ru.rustore.sdk.pay.model.ProductId
@@ -27,12 +30,15 @@ class RuStoreBilling(@Suppress("unused") private val context: Context) : Billing
     private val client get() = RuStorePayClient.instance
     private val productId = ProductId(MonetizationConfig.NO_ADS_PRODUCT)
 
-    override suspend fun priceLabel(): String? =
+    // Все обращения к SDK — вне главного потока и с ограничением по времени,
+    // чтобы приложение не зависало, если RuStore не отвечает или не установлен.
+    override suspend fun priceLabel(): String? = sdk {
         client.getProductInteractor().getProducts(listOf(productId)).await()
             .firstOrNull()?.amountLabel?.value
+    }
 
     override suspend fun buy(activity: Activity): BuyResult {
-        val available = runCatching { client.getPurchaseInteractor().getPurchaseAvailability().await() }.getOrNull()
+        val available = sdk { client.getPurchaseInteractor().getPurchaseAvailability().await() }
         if (available !is PurchaseAvailabilityResult.Available) return BuyResult.Unavailable
         return try {
             client.getPurchaseInteractor()
@@ -46,20 +52,26 @@ class RuStoreBilling(@Suppress("unused") private val context: Context) : Billing
         }
     }
 
-    override suspend fun owned(): Boolean? = runCatching {
+    override suspend fun owned(): Boolean? = sdk {
         client.getPurchaseInteractor()
             .getPurchases(productType = ProductType.NON_CONSUMABLE_PRODUCT)
             .await()
             .filterIsInstance<ProductPurchase>()
             .any { it.productId == productId && (it.status == ProductPurchaseStatus.PAID || it.status == ProductPurchaseStatus.CONFIRMED) }
-    }.getOrNull()
+    }
 
+    /** Обрабатываем только возврат из банковского приложения (tvoystart://...), обычный запуск SDK не трогает. */
     override fun handleIntent(intent: Intent) {
-        client.getIntentInteractor().proceedIntent(intent, SdkTheme.LIGHT)
+        if (intent.data?.scheme != MonetizationConfig.PAY_SCHEME) return
+        runCatching { client.getIntentInteractor().proceedIntent(intent, SdkTheme.LIGHT) }
     }
 }
 
+private suspend fun <T> sdk(block: suspend () -> T): T? = runCatching {
+    withTimeoutOrNull(15_000) { withContext(Dispatchers.IO) { block() } }
+}.getOrNull()
+
 private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->
-    addOnSuccessListener { cont.resume(it) }
-    addOnFailureListener { cont.resumeWithException(it) }
+    addOnSuccessListener { if (cont.isActive) cont.resume(it) }
+    addOnFailureListener { if (cont.isActive) cont.resumeWithException(it) }
 }
