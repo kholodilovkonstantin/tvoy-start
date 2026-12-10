@@ -55,11 +55,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    sourceSets {
-        getByName("main") {
-            if (rustorePay) java.srcDir("src/rustore/java")
-        }
-    }
 
     buildFeatures {
         compose = true
@@ -71,6 +66,17 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "2g"
+        }
+    }
+}
+
+// Код оплаты (src/rustore) подключается через Variant API: в AGP 9 со встроенным Kotlin папка,
+// добавленная как java.srcDir, Kotlin-файлы не компилирует — так в 1.5.0–1.5.1 покупка выпала из APK.
+androidComponents {
+    onVariants { variant ->
+        if (rustorePay) {
+            variant.sources.kotlin?.addStaticSourceDirectory("src/rustore/java")
+            variant.sources.java?.addStaticSourceDirectory("src/rustore/java")
         }
     }
 }
