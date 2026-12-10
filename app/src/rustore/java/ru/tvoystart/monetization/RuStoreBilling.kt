@@ -40,10 +40,16 @@ class RuStoreBilling(@Suppress("unused") private val context: Context) : Billing
     override suspend fun buy(activity: Activity): BuyResult {
         val available = sdk { client.getPurchaseInteractor().getPurchaseAvailability().await() }
         if (available !is PurchaseAvailabilityResult.Available) return BuyResult.Unavailable
+        // Товар должен быть активен в RuStore Консоли — иначе окно оплаты не открываем.
+        sdk { client.getProductInteractor().getProducts(listOf(productId)).await().firstOrNull() }
+            ?: return BuyResult.Error("товар «Без рекламы» пока недоступен в RuStore (не одобрен или нет связи)")
         return try {
-            client.getPurchaseInteractor()
-                .purchase(params = ProductPurchaseParams(productId = productId), sdkTheme = SdkTheme.LIGHT)
-                .await()
+            // Окно оплаты SDK открывает само; вызываем его вне главного потока, чтобы экран не зависал.
+            withContext(Dispatchers.IO) {
+                client.getPurchaseInteractor()
+                    .purchase(params = ProductPurchaseParams(productId = productId), sdkTheme = SdkTheme.LIGHT)
+                    .await()
+            }
             BuyResult.Success
         } catch (e: RuStorePaymentException.ProductPurchaseCancelled) {
             BuyResult.Cancelled
