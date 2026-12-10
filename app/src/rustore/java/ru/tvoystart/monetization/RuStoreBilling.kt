@@ -3,9 +3,8 @@ package ru.tvoystart.monetization
 // Реализация через RuStore Pay SDK. Подключается только при сборке с -PrustorePay=true
 // (см. app/build.gradle.kts). Приложение находит этот класс по имени в Billing.create().
 //
-// ВНИМАНИЕ: этот файл написан по документации Pay SDK 11.x и ещё не компилировался —
-// репозиторий RuStore был недоступен из среды сборки. При первой сборке с SDK
-// сверить имена пакетов в import'ах.
+// Сверено с Pay SDK 11.1.0 (BOM 2026.08.01): getPurchases возвращает List<Purchase>,
+// разовый товар — ProductPurchase со статусом ProductPurchaseStatus.
 
 import android.app.Activity
 import android.content.Context
@@ -14,10 +13,11 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import ru.rustore.sdk.core.tasks.Task
 import ru.rustore.sdk.pay.RuStorePayClient
 import ru.rustore.sdk.pay.model.ProductId
+import ru.rustore.sdk.pay.model.ProductPurchase
 import ru.rustore.sdk.pay.model.ProductPurchaseParams
+import ru.rustore.sdk.pay.model.ProductPurchaseStatus
 import ru.rustore.sdk.pay.model.ProductType
 import ru.rustore.sdk.pay.model.PurchaseAvailabilityResult
-import ru.rustore.sdk.pay.model.PurchaseStatus
 import ru.rustore.sdk.pay.model.RuStorePaymentException
 import ru.rustore.sdk.pay.model.SdkTheme
 import kotlin.coroutines.resume
@@ -50,7 +50,8 @@ class RuStoreBilling(@Suppress("unused") private val context: Context) : Billing
         client.getPurchaseInteractor()
             .getPurchases(productType = ProductType.NON_CONSUMABLE_PRODUCT)
             .await()
-            .any { it.productId == productId && (it.status == PurchaseStatus.PAID || it.status == PurchaseStatus.CONFIRMED) }
+            .filterIsInstance<ProductPurchase>()
+            .any { it.productId == productId && (it.status == ProductPurchaseStatus.PAID || it.status == ProductPurchaseStatus.CONFIRMED) }
     }.getOrNull()
 
     override fun handleIntent(intent: Intent) {
